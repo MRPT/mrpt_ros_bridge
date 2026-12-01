@@ -2,8 +2,8 @@
 Changelog for package rawlog2rosbag
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+4.3.0 (2026-12-01)
+------------------
 * Write RGB-D observations (CObservation3DRangeScan with depth): depth and intensity images, their camera_info and optical frames in /tf_static, so the bag can be converted back with rosbag2rawlog (`#23 <https://github.com/MRPT/mrpt_ros_bridge/issues/23>`_)
 * camera_info is written before its image, and camera sizes that do not match the image are fixed with a warning (`#23 <https://github.com/MRPT/mrpt_ros_bridge/issues/23>`_)
 * Contributors: Jose Luis Blanco-Claraco

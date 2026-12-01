@@ -2,8 +2,8 @@
 Changelog for package mrpt_libros_bridge
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+4.3.0 (2026-12-01)
+------------------
 * RGB-D cameras: new RgbdAssembler, which builds CObservation3DRangeScan from depth images (16UC1/32FC1, raw or compressedDepth PNG/RVL), intensity images and their camera_info, and new rosbag2ToRgbd() (`#22 <https://github.com/MRPT/mrpt_ros_bridge/issues/22>`_)
 * fromROS(CameraInfo): apply ROI and binning, and new `rectified` argument to take the intrinsics from P for rectified images (`#22 <https://github.com/MRPT/mrpt_ros_bridge/issues/22>`_)
 * toROS(CImage): drop the alpha channel of RGBA images, and write 16-bit images as mono16/rgb16 (`#23 <https://github.com/MRPT/mrpt_ros_bridge/issues/23>`_)
