@@ -2,6 +2,15 @@
 Changelog for package mrpt_libros_bridge
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* RGB-D cameras: new RgbdAssembler, which builds CObservation3DRangeScan from depth images (16UC1/32FC1, raw or compressedDepth PNG/RVL), intensity images and their camera_info, and new rosbag2ToRgbd() (`#22 <https://github.com/MRPT/mrpt_ros_bridge/issues/22>`_)
+* fromROS(CameraInfo): apply ROI and binning, and new `rectified` argument to take the intrinsics from P for rectified images (`#22 <https://github.com/MRPT/mrpt_ros_bridge/issues/22>`_)
+* toROS(CImage): drop the alpha channel of RGBA images, and write 16-bit images as mono16/rgb16 (`#23 <https://github.com/MRPT/mrpt_ros_bridge/issues/23>`_)
+* Image message conversions are 17 to 150 times faster (`#23 <https://github.com/MRPT/mrpt_ros_bridge/issues/23>`_)
+* Exact integer conversion between ROS and MRPT timestamps (could be off by one 100 ns tick) (`#23 <https://github.com/MRPT/mrpt_ros_bridge/issues/23>`_)
+* Contributors: Jose Luis Blanco-Claraco
+
 4.2.0 (2026-11-23)
 ------------------
 * New MRPT <-> ROS conversions: CameraInfo <-> TCamera, CompressedImage <-> CImage, CObservationOdometry -> nav_msgs/Odometry

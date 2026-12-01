@@ -2,6 +2,12 @@
 Changelog for package rosbag2rawlog
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Convert RGB-D cameras into CObservation3DRangeScan sensors, and report dropped RGB-D frames (`#22 <https://github.com/MRPT/mrpt_ros_bridge/issues/22>`_)
+* New `tf_topic` and `tf_static_topic` config keys (`#22 <https://github.com/MRPT/mrpt_ros_bridge/issues/22>`_)
+* Contributors: Jose Luis Blanco-Claraco
+
 4.2.0 (2026-11-23)
 ------------------
 * Drop the unused cv_bridge dependency (and with it, OpenCV)
