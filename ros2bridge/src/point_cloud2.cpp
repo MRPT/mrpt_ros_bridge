@@ -303,6 +303,12 @@ bool mrpt::ros2bridge::fromROS(
   obj.resize(num_points);
 
   unsigned int idx = 0;
+  // Absolute per-point timestamps become relative to the message stamp, the
+  // observation timestamp, so t=0 is that instant whichever point the driver
+  // stamps the message with (first, last...). A stamp far from the points
+  // (another clock) falls back to the first point.
+  constexpr double maxStampToPoints = 1.0;  // [s]
+  const double msgStamp = mrpt::Clock::toDouble(mrpt::ros2bridge::fromROS(msg.header.stamp));
   std::optional<double> baseTimeStamp;
   for (std::size_t row = 0; row < msg.height; ++row)
   {
@@ -368,7 +374,7 @@ bool mrpt::ros2bridge::fromROS(
           // It looks like absolute timestamps, convert to relative:
           if (!baseTimeStamp)
           {
-            baseTimeStamp = t;
+            baseTimeStamp = std::abs(t - msgStamp) <= maxStampToPoints ? msgStamp : t;
           }
           obj.setPointField_float(idx, "t", static_cast<float>(t - *baseTimeStamp));
         }

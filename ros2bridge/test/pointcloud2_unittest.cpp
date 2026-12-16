@@ -15,8 +15,12 @@
  */
 
 #include <gtest/gtest.h>
+#include <mrpt/maps/CGenericPointsMap.h>
 #include <mrpt/maps/CSimplePointsMap.h>
 #include <mrpt/ros2bridge/point_cloud2.h>
+
+#include <cstring>
+#include <vector>
 
 #if HAVE_PCL_CONVERSIONS
 #include <pcl/common/common_headers.h>
@@ -101,4 +105,82 @@ TEST(PointCloud2, toROS)
     pc2.getPoint(i, pt2);
     EXPECT_TRUE(pt1 == pt2);
   }
+}
+
+namespace
+{
+/** A cloud of 3 points with absolute per-point timestamps (float64 epoch
+ *  seconds), 0.05 s apart, as some LiDAR drivers publish them. */
+sensor_msgs::msg::PointCloud2 cloud_with_absolute_stamps(double firstStamp, double headerStamp)
+{
+  sensor_msgs::msg::PointCloud2 msg;
+  msg.header.stamp.sec = static_cast<int32_t>(headerStamp);
+  msg.header.stamp.nanosec =
+      static_cast<uint32_t>((headerStamp - static_cast<double>(msg.header.stamp.sec)) * 1e9);
+  msg.height = 1;
+  msg.width = 3;
+  const std::vector<std::pair<std::string, uint8_t>> fields = {
+      {        "x", sensor_msgs::msg::PointField::FLOAT32},
+      {        "y", sensor_msgs::msg::PointField::FLOAT32},
+      {        "z", sensor_msgs::msg::PointField::FLOAT32},
+      {"timestamp", sensor_msgs::msg::PointField::FLOAT64}
+  };
+  uint32_t offset = 0;
+  for (const auto& [name, type] : fields)
+  {
+    sensor_msgs::msg::PointField f;
+    f.name = name;
+    f.offset = offset;
+    f.datatype = type;
+    f.count = 1;
+    msg.fields.push_back(f);
+    offset += (type == sensor_msgs::msg::PointField::FLOAT64) ? 8 : 4;
+  }
+  msg.point_step = offset;
+  msg.row_step = msg.point_step * msg.width;
+  msg.is_bigendian = false;
+  msg.is_dense = true;
+  msg.data.resize(msg.row_step);
+  for (uint32_t i = 0; i < msg.width; i++)
+  {
+    const float xyz[3] = {1.0F * static_cast<float>(i), 2.0F, 3.0F};
+    const double t = firstStamp + 0.05 * i;
+    std::memcpy(&msg.data[i * msg.point_step], xyz, sizeof(xyz));
+    std::memcpy(&msg.data[i * msg.point_step + 12], &t, sizeof(t));
+  }
+  return msg;
+}
+
+std::vector<float> relative_stamps(const sensor_msgs::msg::PointCloud2& msg)
+{
+  mrpt::maps::CGenericPointsMap pc;
+  EXPECT_TRUE(mrpt::ros2bridge::fromROS(msg, pc));
+  const auto* ts = pc.getPointsBufferRef_float_field(mrpt::maps::CPointsMap::POINT_FIELD_TIMESTAMP);
+  EXPECT_TRUE(ts != nullptr);
+  return ts ? std::vector<float>(ts->begin(), ts->end()) : std::vector<float>();
+}
+}  // namespace
+
+TEST(PointCloud2, absoluteTimestampsRelativeToTheMessageStamp)
+{
+  const double t0 = 1793273859.25;
+
+  // Stamped with the last point (end of the sweep): t=0 is the last point.
+  const auto last = relative_stamps(cloud_with_absolute_stamps(t0, t0 + 0.1));
+  ASSERT_EQ(last.size(), 3U);
+  EXPECT_NEAR(last[0], -0.10, 1e-4);
+  EXPECT_NEAR(last[1], -0.05, 1e-4);
+  EXPECT_NEAR(last[2], 0.0, 1e-4);
+
+  // Stamped with the first point: t=0 is the first point.
+  const auto first = relative_stamps(cloud_with_absolute_stamps(t0, t0));
+  ASSERT_EQ(first.size(), 3U);
+  EXPECT_NEAR(first[0], 0.0, 1e-4);
+  EXPECT_NEAR(first[2], 0.10, 1e-4);
+
+  // A message stamp from another clock, far from the points: the first point.
+  const auto other = relative_stamps(cloud_with_absolute_stamps(t0, t0 - 3600.0));
+  ASSERT_EQ(other.size(), 3U);
+  EXPECT_NEAR(other[0], 0.0, 1e-4);
+  EXPECT_NEAR(other[2], 0.10, 1e-4);
 }
