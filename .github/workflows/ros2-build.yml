@@ -1,7 +1,7 @@
 # Based on GTSAM file (by @ProfFan)
 name: CI Build colcon
 
-on: [push]
+on: [push, pull_request]
 
 jobs:
   build_docker: # On Linux, iterates on all ROS 1 and ROS 2 distributions.
