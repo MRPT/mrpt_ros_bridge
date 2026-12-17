@@ -8,7 +8,7 @@
   <maintainer email="markus.bader@tuwien.ac.at">Markus Bader</maintainer>
   <maintainer email="joseluisblancoc@gmail.com">Jose Luis Blanco-Claraco</maintainer>
 
-  <license>BSD</license>
+  <license>BSD-3-Clause</license>
   <url type="website">https://github.com/mrpt/mrpt_ros_bridge</url>
 
   <buildtool_depend>cmake</buildtool_depend>
