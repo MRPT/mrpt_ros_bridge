@@ -7,7 +7,7 @@
   <description>Mobile Robot Programming Toolkit (MRPT) ros2bridge C++ library</description>
 
   <maintainer email="joseluisblancoc@gmail.com">Jose-Luis Blanco-Claraco</maintainer>
-  <license>BSD</license>
+  <license>BSD-3-Clause</license>
 
   <url type="website">https://www.mrpt.org/</url>
   <url type="bugtracker">https://github.com/MRPT/mrpt/issues</url>
