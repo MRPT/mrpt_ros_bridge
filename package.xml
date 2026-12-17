@@ -9,7 +9,7 @@
   <description>C++ library, Python wrapper, and CLI tools to interface MRPT with ROS</description>
 
   <maintainer email="joseluisblancoc@gmail.com">Jose-Luis Blanco-Claraco</maintainer>
-  <license file="LICENSE">BSD</license>
+  <license file="COPYING">BSD-3-Clause</license>
 
   <url type="website">https://github.com/MRPT/</url>
 
