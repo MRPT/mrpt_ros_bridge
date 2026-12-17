@@ -183,4 +183,10 @@ TEST(PointCloud2, absoluteTimestampsRelativeToTheMessageStamp)
   ASSERT_EQ(other.size(), 3U);
   EXPECT_NEAR(other[0], 0.0, 1e-4);
   EXPECT_NEAR(other[2], 0.10, 1e-4);
+
+  // A negative message stamp, valid in builtin_interfaces/Time: the first point.
+  const auto negative = relative_stamps(cloud_with_absolute_stamps(t0, -1.0));
+  ASSERT_EQ(negative.size(), 3U);
+  EXPECT_NEAR(negative[0], 0.0, 1e-4);
+  EXPECT_NEAR(negative[2], 0.10, 1e-4);
 }
