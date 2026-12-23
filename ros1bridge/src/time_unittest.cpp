@@ -26,3 +26,22 @@ TEST(Time, basicTest)
 
   EXPECT_NEAR(mrpt::system::timeDifference(org_time, mrpt_tim), .0, 1e-6);
 }
+
+TEST(Time, exactConversion)
+{
+  // Stamps one clock tick (100 ns) apart keep their value and their order:
+  mrpt::system::TTimeStamp last;
+  for (uint32_t nsec = 999990000; nsec < 1000000000; nsec += 100)
+  {
+    const ros::Time ros_tim(1700000000, nsec);
+    const auto tim = mrpt::ros1bridge::fromROS(ros_tim);
+
+    if (nsec != 999990000)
+    {
+      EXPECT_EQ((tim - last).count(), 1);
+    }
+    last = tim;
+
+    EXPECT_EQ(mrpt::ros1bridge::toROS(tim), ros_tim);
+  }
+}
