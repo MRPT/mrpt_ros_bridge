@@ -2,6 +2,13 @@
 Changelog for package mrpt_libros_bridge
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Merge pull request `#24 <https://github.com/MRPT/mrpt_ros_bridge/issues/24>`_ from MRPT/fix/absolute-point-stamps-from-header
+  PointCloud2: absolute point timestamps relative to the message stamp
+* package.xml: SPDX license string
+* Contributors: Jan Vermaete, Jose Luis Blanco-Claraco
+
 4.3.0 (2026-12-01)
 ------------------
 * RGB-D cameras: new RgbdAssembler, which builds CObservation3DRangeScan from depth images (16UC1/32FC1, raw or compressedDepth PNG/RVL), intensity images and their camera_info, and new rosbag2ToRgbd() (`#22 <https://github.com/MRPT/mrpt_ros_bridge/issues/22>`_)

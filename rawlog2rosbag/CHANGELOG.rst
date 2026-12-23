@@ -2,6 +2,11 @@
 Changelog for package rawlog2rosbag
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* package.xml: SPDX license string
+* Contributors: Jan Vermaete
+
 4.3.0 (2026-12-01)
 ------------------
 * Write RGB-D observations (CObservation3DRangeScan with depth): depth and intensity images, their camera_info and optical frames in /tf_static, so the bag can be converted back with rosbag2rawlog (`#23 <https://github.com/MRPT/mrpt_ros_bridge/issues/23>`_)
