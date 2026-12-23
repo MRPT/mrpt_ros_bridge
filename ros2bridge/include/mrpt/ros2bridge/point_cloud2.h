@@ -38,6 +38,10 @@ bool fromROS(const sensor_msgs::msg::PointCloud2& msg, mrpt::maps::CSimplePoints
  * Conventions for ROS2 input PointCloud2 message fields:
  *  - Mandatory: x,y,z (float32)
  *  - Optional: timestamp/time/t (float32 or float64 [seconds], or uint32/uint64 [nanoseconds])
+ *    Absolute timestamps (epoch seconds) become relative to the message header stamp, so t=0
+ *    is the observation timestamp whichever point the driver stamps the message with; with a
+ *    header stamp more than 1 s away from the points (another clock), relative to the first
+ *    point instead.
  *  - Other fields: float32, float64 (-> will be converted to float32), uint8, uint16, uint32 (->
  *    will be converted to uint16).
  *
