@@ -2,8 +2,8 @@
 Changelog for package rawlog2rosbag
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+4.3.1 (2026-12-23)
+------------------
 * package.xml: SPDX license string
 * Contributors: Jan Vermaete
 
