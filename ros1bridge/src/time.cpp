@@ -10,20 +10,39 @@
 #include <mrpt/core/Clock.h>
 #include <mrpt/ros1bridge/time.h>
 
-#include <cmath>  // std::fmod
+#include <cstdint>
+
+// Integer arithmetic: going through floating-point seconds since 1970 would lose
+// the 100 ns resolution of mrpt::Clock (doubles resolve ~0.2 us at current dates).
+namespace
+{
+// Offset between the 1601-01-01 epoch of mrpt::Clock and the 1970-01-01 UNIX epoch,
+// in 100-nanosecond ticks.
+constexpr int64_t UNIX_EPOCH_OFFSET_TICKS = INT64_C(116444736) * INT64_C(1000000000);
+constexpr int64_t NS_PER_TICK = 100;
+
+// Integer division rounding to the nearest integer, also for negative numbers.
+int64_t roundedDivision(int64_t num, int64_t den)
+{
+  return num >= 0 ? (num + den / 2) / den : -((-num + den / 2) / den);
+}
+}  // namespace
 
 mrpt::system::TTimeStamp mrpt::ros1bridge::fromROS(const ros::Time& src)
 {
-  return mrpt::Clock::fromDouble(src.sec + src.nsec * 1e-9);
+  const int64_t ns = static_cast<int64_t>(src.sec) * INT64_C(1000000000) + src.nsec;
+  return mrpt::Clock::time_point(
+      mrpt::Clock::duration(UNIX_EPOCH_OFFSET_TICKS + roundedDivision(ns, NS_PER_TICK)));
 }
 
 ros::Time mrpt::ros1bridge::toROS(const mrpt::system::TTimeStamp& src)
 {
-  // Convert to "double-version of time_t", then extract integer and
-  // fractional parts:
-  const double t = mrpt::Clock::toDouble(src);
+  if (src == mrpt::Clock::time_point())
+  {
+    return ros::Time(0, 0);  // invalid time point
+  }
+  const int64_t ticks = src.time_since_epoch().count() - UNIX_EPOCH_OFFSET_TICKS;
   ros::Time des;
-  des.sec = static_cast<uint64_t>(t);
-  des.nsec = static_cast<uint64_t>(std::fmod(t, 1.0) * 1e9 + 0.5 /*round*/);
+  des.fromNSec(static_cast<uint64_t>(ticks * NS_PER_TICK));
   return des;
 }
