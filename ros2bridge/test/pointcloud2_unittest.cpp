@@ -473,3 +473,45 @@ TEST(PointCloud2, toROSWithAllFieldTypes)
     EXPECT_EQ(pc2.getPointField_double(1 + i, "azimuth"), 1e6 + 1e-6 * static_cast<double>(i));
   }
 }
+
+TEST(PointCloud2, uint32TimeStampsIntoUint32Field)
+{
+  mrpt::maps::CGenericPointsMap pc;
+  pc.registerField_uint32("t");
+  pc.registerField_uint32("time");
+  pc.insertPointFast(1.0f, 2.0f, 3.0f);
+  pc.insertPointField_uint32("t", 4000000001U);
+  pc.insertPointField_uint32("time", 4000000003U);
+
+  sensor_msgs::msg::PointCloud2 msg;
+  ASSERT_TRUE(mrpt::ros2bridge::toROS(pc, std_msgs::msg::Header(), msg));
+
+  // The map already has both fields as uint32, so they are copied without any conversion:
+  ASSERT_TRUE(mrpt::ros2bridge::fromROS(msg, pc));
+  ASSERT_EQ(pc.size(), 2U);
+  EXPECT_EQ(pc.getPointField_uint32(1, "t"), 4000000001U);
+  EXPECT_EQ(pc.getPointField_uint32(1, "time"), 4000000003U);
+  EXPECT_EQ(pc.getPointsBufferRef_float_field("t"), nullptr);
+}
+
+TEST(PointCloud2, packedColorIsTheOnlyRgbField)
+{
+  mrpt::maps::CGenericPointsMap pc;
+  pc.registerField_uint8("color_r");
+  pc.registerField_uint8("color_g");
+  pc.registerField_uint8("color_b");
+  pc.registerField_uint32("rgb");
+  pc.insertPointFast(1.0f, 2.0f, 3.0f);
+  pc.insertPointField_uint8("color_r", 1);
+  pc.insertPointField_uint8("color_g", 2);
+  pc.insertPointField_uint8("color_b", 3);
+  pc.insertPointField_uint32("rgb", 99);
+
+  sensor_msgs::msg::PointCloud2 msg;
+  ASSERT_TRUE(mrpt::ros2bridge::toROS(pc, std_msgs::msg::Header(), msg));
+  ASSERT_EQ(msg.fields.size(), 4U);
+  EXPECT_EQ(msg.fields[3].name, "rgb");
+  uint32_t rgb = 0;
+  std::memcpy(&rgb, &msg.data[msg.fields[3].offset], sizeof(rgb));
+  EXPECT_EQ(rgb, 0x010203U);
+}

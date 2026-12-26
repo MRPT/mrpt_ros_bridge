@@ -247,6 +247,14 @@ bool mrpt::ros2bridge::fromROS(
       continue;
     }
 
+    // uint32 fields are converted into float below, unless the map already has them as uint32:
+    if (field.datatype == sensor_msgs::msg::PointField::UINT32 &&
+        obj.getPointsBufferRef_uint32_field(field.name) != nullptr)
+    {
+      other_fields_uint32[field.name] = &field;
+      continue;
+    }
+
     // Timestamp per point must be handled specially to handle different conventions:
     if (field.name == "timestamp" || field.name == "time" || field.name == "t")
     {
@@ -268,13 +276,6 @@ bool mrpt::ros2bridge::fromROS(
     else if (field.datatype == sensor_msgs::msg::PointField::FLOAT64)
     {
       other_fields_double[field.name] = &field;
-    }
-    // uint32 is converted into float, unless the map already has that field as uint32:
-    else if (
-        field.datatype == sensor_msgs::msg::PointField::UINT32 &&
-        obj.getPointsBufferRef_uint32_field(field.name) != nullptr)
-    {
-      other_fields_uint32[field.name] = &field;
     }
     // Then, for float32, and for
     // anything else (very rarely used fields?), we convert into "float"
@@ -521,7 +522,8 @@ bool mrpt::ros2bridge::toROS(
         return true;
       }
     }
-    return false;
+    // The packed color is exported with this name:
+    return hasAnyColor && name == "rgb";
   };
 
   // ---------------------------------------------------------------
@@ -565,7 +567,8 @@ bool mrpt::ros2bridge::toROS(
   auto double_fields = obj.getPointFieldNames_double();
   remove_color(double_fields);
 
-  const auto uint32_fields = obj.getPointFieldNames_uint32();
+  auto uint32_fields = obj.getPointFieldNames_uint32();
+  remove_color(uint32_fields);
 
   // Append packed "rgb" field if color is available:
   // Declared as FLOAT32 (4 bytes = packed 0x00RRGGBB) per PCL/RViz convention.

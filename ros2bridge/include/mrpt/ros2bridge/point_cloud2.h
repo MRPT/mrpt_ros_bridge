@@ -93,6 +93,10 @@ bool toROS(
     sensor_msgs::msg::PointCloud2& msg);
 
 /** Convert mrpt::maps::CGenericPointsMap with arbitrary per-point-fields to sensor_msgs/PointCloud2
+ *
+ * The color channels, if any, become one packed "rgb" field. In that case, another field of the map
+ * named "rgb" is not exported.
+ *
  * \return true on successful conversion, false on any error.
  */
 bool toROS(
