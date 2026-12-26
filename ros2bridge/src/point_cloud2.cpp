@@ -19,6 +19,8 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <utility>
+#include <vector>
 
 using namespace mrpt::maps;
 
@@ -302,6 +304,29 @@ bool mrpt::ros2bridge::fromROS(
 
   obj.resize(num_points);
 
+  // The buffer of each field, looked up by name once instead of once per point:
+  std::vector<std::pair<const sensor_msgs::msg::PointField*, float*>> float_bufs;
+  std::vector<std::pair<const sensor_msgs::msg::PointField*, uint16_t*>> uint16_bufs;
+  std::vector<std::pair<const sensor_msgs::msg::PointField*, double*>> double_bufs;
+  std::vector<std::pair<const sensor_msgs::msg::PointField*, uint8_t*>> uint8_bufs;
+  for (const auto& [name, field_ptr] : other_fields_float)
+  {
+    float_bufs.emplace_back(field_ptr, obj.getPointsBufferRef_float_field(name)->data());
+  }
+  for (const auto& [name, field_ptr] : other_fields_uint16)
+  {
+    uint16_bufs.emplace_back(field_ptr, obj.getPointsBufferRef_uint16_field(name)->data());
+  }
+  for (const auto& [name, field_ptr] : other_fields_double)
+  {
+    double_bufs.emplace_back(field_ptr, obj.getPointsBufferRef_double_field(name)->data());
+  }
+  for (const auto& [name, field_ptr] : other_fields_uint8)
+  {
+    uint8_bufs.emplace_back(field_ptr, obj.getPointsBufferRef_uint8_field(name)->data());
+  }
+  float* t_buf = t_field ? obj.getPointsBufferRef_float_field("t")->data() : nullptr;
+
   unsigned int idx = 0;
   // Absolute per-point timestamps become relative to the message stamp, the
   // observation timestamp, so t=0 is that instant whichever point the driver
@@ -322,29 +347,29 @@ bool mrpt::ros2bridge::fromROS(
       get_float_from_field(z_field, msg_data, z);
       obj.setPointFast(idx, x, y, z);
 
-      for (const auto& [name, field_ptr] : other_fields_float)
+      for (const auto& [field_ptr, buf] : float_bufs)
       {
         float val = 0;
         get_float_from_field(field_ptr, msg_data, val);
-        obj.setPointField_float(idx, name, val);
+        buf[idx] = val;
       }
-      for (const auto& [name, field_ptr] : other_fields_uint16)
+      for (const auto& [field_ptr, buf] : uint16_bufs)
       {
         uint16_t val = 0;
         get_uint16_from_field(field_ptr, msg_data, val);
-        obj.setPointField_uint16(idx, name, val);
+        buf[idx] = val;
       }
-      for (const auto& [name, field_ptr] : other_fields_double)
+      for (const auto& [field_ptr, buf] : double_bufs)
       {
         double val = 0;
         get_double_from_field(field_ptr, msg_data, val);
-        obj.setPointField_double(idx, name, val);
+        buf[idx] = val;
       }
-      for (const auto& [name, field_ptr] : other_fields_uint8)
+      for (const auto& [field_ptr, buf] : uint8_bufs)
       {
         uint8_t val = 0;
         get_uint8_from_field(field_ptr, msg_data, val);
-        obj.setPointField_uint8(idx, name, val);
+        buf[idx] = val;
       }
 
       if (t_field)
@@ -378,12 +403,12 @@ bool mrpt::ros2bridge::fromROS(
                 static_cast<double>(msg.header.stamp.sec) + 1e-9 * msg.header.stamp.nanosec;
             baseTimeStamp = std::abs(t - msgStamp) <= maxStampToPoints ? msgStamp : t;
           }
-          obj.setPointField_float(idx, "t", static_cast<float>(t - *baseTimeStamp));
+          t_buf[idx] = static_cast<float>(t - *baseTimeStamp);
         }
         else
         {
           // It looks relative timestamps:
-          obj.setPointField_float(idx, "t", static_cast<float>(t));
+          t_buf[idx] = static_cast<float>(t);
         }
       }
     }

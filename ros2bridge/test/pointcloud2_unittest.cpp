@@ -20,6 +20,8 @@
 #include <mrpt/ros2bridge/point_cloud2.h>
 
 #include <cstring>
+#include <string>
+#include <utility>
 #include <vector>
 
 #if HAVE_PCL_CONVERSIONS
@@ -189,4 +191,109 @@ TEST(PointCloud2, absoluteTimestampsRelativeToTheMessageStamp)
   ASSERT_EQ(negative.size(), 3U);
   EXPECT_NEAR(negative[0], 0.0, 1e-4);
   EXPECT_NEAR(negative[2], 0.10, 1e-4);
+}
+
+namespace
+{
+template <typename T>
+void put(std::vector<uint8_t>& data, std::size_t offset, T value)
+{
+  std::memcpy(&data[offset], &value, sizeof(T));
+}
+
+/** An organized cloud with a field of each type, and unused bytes between points and rows.
+ *  The data is left for the caller to fill in. */
+sensor_msgs::msg::PointCloud2 cloud_with_all_field_types(uint32_t height, uint32_t width)
+{
+  using sensor_msgs::msg::PointField;
+
+  sensor_msgs::msg::PointCloud2 msg;
+  msg.height = height;
+  msg.width = width;
+  msg.point_step = 48;
+  msg.row_step = msg.point_step * msg.width + 16;
+  msg.data.assign(msg.row_step * msg.height, 0xff);
+
+  const auto addField = [&](const std::string& name, uint32_t offset, uint8_t type)
+  {
+    PointField f;
+    f.name = name;
+    f.offset = offset;
+    f.datatype = type;
+    f.count = 1;
+    msg.fields.push_back(f);
+  };
+  addField("x", 0, PointField::FLOAT32);
+  addField("y", 4, PointField::FLOAT32);
+  addField("z", 8, PointField::FLOAT32);
+  addField("intensity", 12, PointField::FLOAT32);
+  addField("ring", 16, PointField::UINT16);
+  addField("tag", 18, PointField::UINT8);
+  addField("azimuth", 20, PointField::FLOAT64);  // not aligned
+  addField("time", 28, PointField::FLOAT32);
+  addField("line", 32, PointField::UINT8);
+  addField("column", 34, PointField::UINT16);
+  addField("elevation", 36, PointField::FLOAT32);
+  return msg;
+}
+}  // namespace
+
+TEST(PointCloud2, allFieldTypes)
+{
+  for (const auto& [height, width] : std::vector<std::pair<uint32_t, uint32_t>>{
+           { 2,   3},
+           {16, 100},
+           { 1,   1},
+           { 1,   0},
+           { 4,   5}
+  })
+  {
+    auto msg = cloud_with_all_field_types(height, width);
+
+    const auto value = [](std::size_t i, int field)
+    { return static_cast<float>(i) + 0.125f * static_cast<float>(field); };
+
+    for (std::size_t row = 0; row < height; row++)
+    {
+      for (std::size_t col = 0; col < width; col++)
+      {
+        const std::size_t i = row * width + col;
+        const std::size_t o = row * msg.row_step + col * msg.point_step;
+        put(msg.data, o + 0, value(i, 0));
+        put(msg.data, o + 4, value(i, 1));
+        put(msg.data, o + 8, value(i, 2));
+        put(msg.data, o + 12, value(i, 3));
+        put(msg.data, o + 16, static_cast<uint16_t>(i * 7));
+        put(msg.data, o + 18, static_cast<uint8_t>(i * 3));
+        put(msg.data, o + 20, 1e6 + 1e-6 * static_cast<double>(i));
+        put(msg.data, o + 28, 1e-4f * static_cast<float>(i));
+        put(msg.data, o + 32, static_cast<uint8_t>(i * 5));
+        put(msg.data, o + 34, static_cast<uint16_t>(i * 11));
+        put(msg.data, o + 36, value(i, 4));
+      }
+    }
+
+    mrpt::maps::CGenericPointsMap pc;
+    ASSERT_TRUE(mrpt::ros2bridge::fromROS(msg, pc));
+    ASSERT_EQ(pc.size(), static_cast<std::size_t>(height) * width);
+
+    for (std::size_t i = 0; i < pc.size(); i++)
+    {
+      float x = 0;
+      float y = 0;
+      float z = 0;
+      pc.getPointFast(i, x, y, z);
+      EXPECT_EQ(x, value(i, 0));
+      EXPECT_EQ(y, value(i, 1));
+      EXPECT_EQ(z, value(i, 2));
+      EXPECT_EQ(pc.getPointField_float(i, "intensity"), value(i, 3));
+      EXPECT_EQ(pc.getPointField_float(i, "elevation"), value(i, 4));
+      EXPECT_EQ(pc.getPointField_float(i, "t"), 1e-4f * static_cast<float>(i));
+      EXPECT_EQ(pc.getPointField_uint16(i, "ring"), static_cast<uint16_t>(i * 7));
+      EXPECT_EQ(pc.getPointField_uint16(i, "column"), static_cast<uint16_t>(i * 11));
+      EXPECT_EQ(pc.getPointField_uint8(i, "tag"), static_cast<uint8_t>(i * 3));
+      EXPECT_EQ(pc.getPointField_uint8(i, "line"), static_cast<uint8_t>(i * 5));
+      EXPECT_EQ(pc.getPointField_double(i, "azimuth"), 1e6 + 1e-6 * static_cast<double>(i));
+    }
+  }
 }
