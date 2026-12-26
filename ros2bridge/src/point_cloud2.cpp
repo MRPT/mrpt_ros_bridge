@@ -276,6 +276,36 @@ bool mrpt::ros2bridge::fromROS(
     }
   }
 
+  // The map may have the fields already, from former messages, but not with another type. Nor can
+  // the message have two fields with the same name and different types:
+  const auto hasTypeConflict = [&](const std::string& name, const void* buffer)
+  {
+    const auto numTypes = other_fields_float.count(name) + other_fields_double.count(name) +
+                          other_fields_uint8.count(name) + other_fields_uint16.count(name);
+    return numTypes > 1 || (obj.hasPointField(name) && buffer == nullptr);
+  };
+
+  for (const auto& [name, _] : other_fields_float)
+  {
+    incompatible |= hasTypeConflict(name, obj.getPointsBufferRef_float_field(name));
+  }
+  for (const auto& [name, _] : other_fields_uint16)
+  {
+    incompatible |= hasTypeConflict(name, obj.getPointsBufferRef_uint16_field(name));
+  }
+  if (t_field)
+  {
+    incompatible |= hasTypeConflict("t", obj.getPointsBufferRef_float_field("t"));
+  }
+  for (const auto& [name, _] : other_fields_double)
+  {
+    incompatible |= hasTypeConflict(name, obj.getPointsBufferRef_double_field(name));
+  }
+  for (const auto& [name, _] : other_fields_uint8)
+  {
+    incompatible |= hasTypeConflict(name, obj.getPointsBufferRef_uint8_field(name));
+  }
+
   if (incompatible || (!x_field || !y_field || !z_field))
   {
     return false;
@@ -283,26 +313,40 @@ bool mrpt::ros2bridge::fromROS(
 
   for (const auto& [name, _] : other_fields_float)
   {
-    obj.registerField_float(name);
+    if (!obj.hasPointField(name))
+    {
+      obj.registerField_float(name);
+    }
   }
   for (const auto& [name, _] : other_fields_uint16)
   {
-    obj.registerField_uint16(name);
+    if (!obj.hasPointField(name))
+    {
+      obj.registerField_uint16(name);
+    }
   }
-  if (t_field)
+  if (t_field && !obj.hasPointField("t"))
   {
     obj.registerField_float("t");
   }
   for (const auto& [name, _] : other_fields_double)
   {
-    obj.registerField_double(name);
+    if (!obj.hasPointField(name))
+    {
+      obj.registerField_double(name);
+    }
   }
   for (const auto& [name, _] : other_fields_uint8)
   {
-    obj.registerField_uint8(name);
+    if (!obj.hasPointField(name))
+    {
+      obj.registerField_uint8(name);
+    }
   }
 
-  obj.resize(num_points);
+  // The new points go after those already in the map:
+  const std::size_t firstNewPoint = obj.size();
+  obj.resize(firstNewPoint + num_points);
 
   // The buffer of each field, looked up by name once instead of once per point:
   std::vector<std::pair<const sensor_msgs::msg::PointField*, float*>> float_bufs;
@@ -327,7 +371,7 @@ bool mrpt::ros2bridge::fromROS(
   }
   float* t_buf = t_field ? obj.getPointsBufferRef_float_field("t")->data() : nullptr;
 
-  unsigned int idx = 0;
+  std::size_t idx = firstNewPoint;
   // Absolute per-point timestamps become relative to the message stamp, the
   // observation timestamp, so t=0 is that instant whichever point the driver
   // stamps the message with (first, last...). A stamp far from the points

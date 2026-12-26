@@ -48,9 +48,12 @@ bool fromROS(const sensor_msgs::msg::PointCloud2& msg, mrpt::maps::CSimplePoints
  * @param msg Input ROS2 PointCloud2 message
  * @param obj Output MRPT CGenericPointsMap object. Note that its contents will NOT be cleared
  *            intentionally, so this function could be used to append data from multiple messages.
- *            In that case, all messages must have the same fields.
+ *            In that case, all messages must have the same fields. The points of each message have
+ *            their time stamps relative to the stamp of that message.
  *
- * \return true on successful conversion, false on any error.
+ * \return true on successful conversion, false on any error, for example if the map already has a
+ *         field of the message with another type, or if the message has two fields with the same
+ *         name and different types. The map does not change in that case.
  */
 bool fromROS(const sensor_msgs::msg::PointCloud2& msg, mrpt::maps::CGenericPointsMap& obj);
 
