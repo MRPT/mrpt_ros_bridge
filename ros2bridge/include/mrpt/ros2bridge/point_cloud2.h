@@ -43,7 +43,10 @@ bool fromROS(const sensor_msgs::msg::PointCloud2& msg, mrpt::maps::CSimplePoints
  *    header stamp more than 1 s away from the points (another clock), relative to the first
  *    point instead.
  *  - Other fields: float32, float64, uint8 and uint16 keep their type. uint32 is converted to
- *    float32, unless the map already has a uint32 field with that name.
+ *    float32.
+ *  - If the map already has a uint32 field with the name of a uint32 field of the message, its
+ *    values are copied as they are. This includes the names of the time stamps, so no "t" field in
+ *    seconds is created from them.
  *
  * @param msg Input ROS2 PointCloud2 message
  * @param obj Output MRPT CGenericPointsMap object. Note that its contents will NOT be cleared
