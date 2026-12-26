@@ -15,11 +15,20 @@
 #include <sensor_msgs/PointField.h>
 
 #include <cmath>
+#include <cstring>
 
 using namespace mrpt::maps;
 
 namespace
 {
+template <typename T>
+T unaligned_load(const unsigned char* p)
+{
+  T v;
+  std::memcpy(&v, p, sizeof(T));
+  return v;
+}
+
 bool check_field(
     const sensor_msgs::PointField& input_field,
     std::string check_name,
@@ -50,10 +59,27 @@ void get_float_from_field(
 {
   if (field != nullptr)
   {
-    if (field->datatype == sensor_msgs::PointField::FLOAT32)
-      output = *(reinterpret_cast<const float*>(&data[field->offset]));
-    else
-      output = (float)(*(reinterpret_cast<const double*>(&data[field->offset])));
+    switch (field->datatype)
+    {
+      case sensor_msgs::PointField::FLOAT32:
+        output = unaligned_load<float>(&data[field->offset]);
+        break;
+      case sensor_msgs::PointField::FLOAT64:
+        output = static_cast<float>(unaligned_load<double>(&data[field->offset]));
+        break;
+      case sensor_msgs::PointField::UINT32:
+        output = static_cast<float>(unaligned_load<uint32_t>(&data[field->offset]));
+        break;
+      case sensor_msgs::PointField::UINT16:
+        output = static_cast<float>(unaligned_load<uint16_t>(&data[field->offset]));
+        break;
+      case sensor_msgs::PointField::UINT8:
+        output = static_cast<float>(data[field->offset]);
+        break;
+      default:
+        output = 0;
+        break;
+    }
   }
   else
     output = 0.0;
