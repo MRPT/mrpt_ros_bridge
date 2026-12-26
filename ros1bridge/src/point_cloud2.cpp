@@ -181,6 +181,23 @@ bool mrpt::ros1bridge::fromROS(const sensor_msgs::PointCloud2& msg, CGenericPoin
   // below), whatever the storage order of the points.
   const double headerStamp = msg.header.stamp.toSec();
 
+  // The buffer of each field, looked up by name once instead of once per point:
+  float* i_buf = nullptr;
+  uint16_t* r_buf = nullptr;
+  float* t_buf = nullptr;
+  if (i_field)
+  {
+    i_buf = obj.getPointsBufferRef_float_field(CPointsMap::POINT_FIELD_INTENSITY)->data();
+  }
+  if (r_field)
+  {
+    r_buf = obj.getPointsBufferRef_uint16_field(CPointsMap::POINT_FIELD_RING_ID)->data();
+  }
+  if (t_field)
+  {
+    t_buf = obj.getPointsBufferRef_float_field(CPointsMap::POINT_FIELD_TIMESTAMP)->data();
+  }
+
   unsigned int idx = 0;
   for (unsigned int row = 0; row < msg.height; ++row)
   {
@@ -199,13 +216,13 @@ bool mrpt::ros1bridge::fromROS(const sensor_msgs::PointCloud2& msg, CGenericPoin
       {
         float i;
         get_float_from_field(i_field, msg_data, i);
-        obj.setPointField_float(idx, CPointsMap::POINT_FIELD_INTENSITY, i);
+        i_buf[idx] = i;
       }
       if (r_field)
       {
         uint16_t ring_id = 0;
         get_uint16_from_field(r_field, msg_data, ring_id);
-        obj.setPointField_uint16(idx, CPointsMap::POINT_FIELD_RING_ID, ring_id);
+        r_buf[idx] = ring_id;
       }
       if (t_field)
       {
@@ -235,7 +252,7 @@ bool mrpt::ros1bridge::fromROS(const sensor_msgs::PointCloud2& msg, CGenericPoin
         }
 
         const float t = static_cast<float>(td);
-        obj.setPointField_float(idx, CPointsMap::POINT_FIELD_TIMESTAMP, t);
+        t_buf[idx] = t;
       }
     }
   }
