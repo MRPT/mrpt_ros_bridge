@@ -395,3 +395,81 @@ TEST(PointCloud2, appendSeveralMessages)
   EXPECT_EQ(pc.getPointsBufferRef_x(), xsBefore);
   EXPECT_FALSE(pc.hasPointField("extra"));
 }
+
+TEST(PointCloud2, toROSWithAllFieldTypes)
+{
+  using sensor_msgs::msg::PointField;
+
+  // Values that neither a float nor a signed 32-bit integer can represent:
+  const auto idOf = [](std::size_t i) { return 4294967295U - static_cast<uint32_t>(i); };
+
+  constexpr std::size_t numPoints = 7;
+  mrpt::maps::CGenericPointsMap pc;
+  pc.registerField_float("intensity");
+  pc.registerField_uint16("ring");
+  pc.registerField_uint8("tag");
+  pc.registerField_double("azimuth");
+  pc.registerField_uint32("id");
+  pc.registerField_uint32("label");
+  for (std::size_t i = 0; i < numPoints; i++)
+  {
+    pc.insertPointFast(static_cast<float>(i), 1.0f, 2.0f);
+    pc.insertPointField_float("intensity", 0.5f * static_cast<float>(i));
+    pc.insertPointField_uint16("ring", static_cast<uint16_t>(65535 - i));
+    pc.insertPointField_uint8("tag", static_cast<uint8_t>(255 - i));
+    pc.insertPointField_double("azimuth", 1e6 + 1e-6 * static_cast<double>(i));
+    pc.insertPointField_uint32("id", idOf(i));
+    pc.insertPointField_uint32("label", static_cast<uint32_t>(i));
+  }
+
+  sensor_msgs::msg::PointCloud2 msg;
+  ASSERT_TRUE(mrpt::ros2bridge::toROS(pc, std_msgs::msg::Header(), msg));
+  ASSERT_EQ(msg.width, numPoints);
+  ASSERT_EQ(msg.data.size(), numPoints * msg.point_step);
+
+  const std::vector<std::pair<std::string, uint8_t>> expectedFields = {
+      {        "x", PointField::FLOAT32},
+      {        "y", PointField::FLOAT32},
+      {        "z", PointField::FLOAT32},
+      {"intensity", PointField::FLOAT32},
+      {     "ring",  PointField::UINT16},
+      {      "tag",   PointField::UINT8},
+      {  "azimuth", PointField::FLOAT64},
+      {       "id",  PointField::UINT32},
+      {    "label",  PointField::UINT32}
+  };
+  ASSERT_EQ(msg.fields.size(), expectedFields.size());
+  for (std::size_t k = 0; k < expectedFields.size(); k++)
+  {
+    EXPECT_EQ(msg.fields[k].name, expectedFields[k].first);
+    EXPECT_EQ(msg.fields[k].datatype, expectedFields[k].second);
+  }
+
+  for (std::size_t i = 0; i < numPoints; i++)
+  {
+    uint32_t id = 0;
+    uint32_t label = 0;
+    std::memcpy(&id, &msg.data[i * msg.point_step + msg.fields[7].offset], sizeof(id));
+    std::memcpy(&label, &msg.data[i * msg.point_step + msg.fields[8].offset], sizeof(label));
+    EXPECT_EQ(id, idOf(i));
+    EXPECT_EQ(label, i);
+  }
+
+  // Back into a map that has one of the uint32 fields. The other one is converted into float:
+  mrpt::maps::CGenericPointsMap pc2;
+  pc2.registerField_uint32("id");
+  pc2.insertPointFast(-1.0f, -1.0f, -1.0f);
+  pc2.insertPointField_uint32("id", 123);
+  ASSERT_TRUE(mrpt::ros2bridge::fromROS(msg, pc2));
+  ASSERT_EQ(pc2.size(), 1 + numPoints);
+  EXPECT_EQ(pc2.getPointField_uint32(0, "id"), 123U);
+  for (std::size_t i = 0; i < numPoints; i++)
+  {
+    EXPECT_EQ(pc2.getPointField_uint32(1 + i, "id"), idOf(i));
+    EXPECT_EQ(pc2.getPointField_float(1 + i, "label"), static_cast<float>(i));
+    EXPECT_EQ(pc2.getPointField_float(1 + i, "intensity"), 0.5f * static_cast<float>(i));
+    EXPECT_EQ(pc2.getPointField_uint16(1 + i, "ring"), static_cast<uint16_t>(65535 - i));
+    EXPECT_EQ(pc2.getPointField_uint8(1 + i, "tag"), static_cast<uint8_t>(255 - i));
+    EXPECT_EQ(pc2.getPointField_double(1 + i, "azimuth"), 1e6 + 1e-6 * static_cast<double>(i));
+  }
+}

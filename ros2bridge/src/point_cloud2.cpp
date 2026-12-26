@@ -235,6 +235,7 @@ bool mrpt::ros2bridge::fromROS(
   std::map<std::string, const sensor_msgs::msg::PointField*> other_fields_double;
   std::map<std::string, const sensor_msgs::msg::PointField*> other_fields_uint8;
   std::map<std::string, const sensor_msgs::msg::PointField*> other_fields_uint16;
+  std::map<std::string, const sensor_msgs::msg::PointField*> other_fields_uint32;
 
   for (const auto& field : msg.fields)
   {
@@ -255,7 +256,7 @@ bool mrpt::ros2bridge::fromROS(
       continue;
     }
 
-    // In MRPT CGenericPointsMap we support: double/float/uint16/uint8:
+    // In MRPT CGenericPointsMap we support: double/float/uint32/uint16/uint8:
     if (field.datatype == sensor_msgs::msg::PointField::UINT16)
     {
       other_fields_uint16[field.name] = &field;
@@ -267,6 +268,13 @@ bool mrpt::ros2bridge::fromROS(
     else if (field.datatype == sensor_msgs::msg::PointField::FLOAT64)
     {
       other_fields_double[field.name] = &field;
+    }
+    // uint32 is converted into float, unless the map already has that field as uint32:
+    else if (
+        field.datatype == sensor_msgs::msg::PointField::UINT32 &&
+        obj.getPointsBufferRef_uint32_field(field.name) != nullptr)
+    {
+      other_fields_uint32[field.name] = &field;
     }
     // Then, for float32, and for
     // anything else (very rarely used fields?), we convert into "float"
@@ -281,7 +289,8 @@ bool mrpt::ros2bridge::fromROS(
   const auto hasTypeConflict = [&](const std::string& name, const void* buffer)
   {
     const auto numTypes = other_fields_float.count(name) + other_fields_double.count(name) +
-                          other_fields_uint8.count(name) + other_fields_uint16.count(name);
+                          other_fields_uint8.count(name) + other_fields_uint16.count(name) +
+                          other_fields_uint32.count(name);
     return numTypes > 1 || (obj.hasPointField(name) && buffer == nullptr);
   };
 
@@ -304,6 +313,10 @@ bool mrpt::ros2bridge::fromROS(
   for (const auto& [name, _] : other_fields_uint8)
   {
     incompatible |= hasTypeConflict(name, obj.getPointsBufferRef_uint8_field(name));
+  }
+  for (const auto& [name, _] : other_fields_uint32)
+  {
+    incompatible |= hasTypeConflict(name, obj.getPointsBufferRef_uint32_field(name));
   }
 
   if (incompatible || (!x_field || !y_field || !z_field))
@@ -353,6 +366,7 @@ bool mrpt::ros2bridge::fromROS(
   std::vector<std::pair<const sensor_msgs::msg::PointField*, uint16_t*>> uint16_bufs;
   std::vector<std::pair<const sensor_msgs::msg::PointField*, double*>> double_bufs;
   std::vector<std::pair<const sensor_msgs::msg::PointField*, uint8_t*>> uint8_bufs;
+  std::vector<std::pair<const sensor_msgs::msg::PointField*, uint32_t*>> uint32_bufs;
   for (const auto& [name, field_ptr] : other_fields_float)
   {
     float_bufs.emplace_back(field_ptr, obj.getPointsBufferRef_float_field(name)->data());
@@ -368,6 +382,10 @@ bool mrpt::ros2bridge::fromROS(
   for (const auto& [name, field_ptr] : other_fields_uint8)
   {
     uint8_bufs.emplace_back(field_ptr, obj.getPointsBufferRef_uint8_field(name)->data());
+  }
+  for (const auto& [name, field_ptr] : other_fields_uint32)
+  {
+    uint32_bufs.emplace_back(field_ptr, obj.getPointsBufferRef_uint32_field(name)->data());
   }
   float* t_buf = t_field ? obj.getPointsBufferRef_float_field("t")->data() : nullptr;
 
@@ -413,6 +431,12 @@ bool mrpt::ros2bridge::fromROS(
       {
         uint8_t val = 0;
         get_uint8_from_field(field_ptr, msg_data, val);
+        buf[idx] = val;
+      }
+      for (const auto& [field_ptr, buf] : uint32_bufs)
+      {
+        uint32_t val = 0;
+        get_uint32_from_field(field_ptr, msg_data, val);
         buf[idx] = val;
       }
 
@@ -541,6 +565,8 @@ bool mrpt::ros2bridge::toROS(
   auto double_fields = obj.getPointFieldNames_double();
   remove_color(double_fields);
 
+  const auto uint32_fields = obj.getPointFieldNames_uint32();
+
   // Append packed "rgb" field if color is available:
   // Declared as FLOAT32 (4 bytes = packed 0x00RRGGBB) per PCL/RViz convention.
   size_t rgb_offset = 0;
@@ -587,6 +613,15 @@ bool mrpt::ros2bridge::toROS(
     offsets.push_back(point_step);
     datatypes.push_back(sensor_msgs::msg::PointField::FLOAT64);
     point_step += sizeof(double);
+  }
+
+  // Append uint32 fields:
+  for (const auto& un : uint32_fields)
+  {
+    names.push_back(un);
+    offsets.push_back(point_step);
+    datatypes.push_back(sensor_msgs::msg::PointField::UINT32);
+    point_step += sizeof(uint32_t);
   }
 
   // ---------------------------------------------------------------
@@ -696,16 +731,29 @@ bool mrpt::ros2bridge::toROS(
     double_bufs.push_back(v);
   }
 
+  // Generic uint32 field buffers:
+  std::vector<const mrpt::aligned_std_vector<uint32_t>*> uint32_bufs;
+  uint32_bufs.reserve(uint32_fields.size());
+  for (const auto& un : uint32_fields)
+  {
+    const auto* v = obj.getPointsBufferRef_uint32_field(un);
+    ASSERT_(v);
+    ASSERT_EQUAL_(v->size(), N);
+    uint32_bufs.push_back(v);
+  }
+
   // ---------------------------------------------------------------
   // Fill per-point data
   // ---------------------------------------------------------------
   // Track offsets by field group for the inner loop.
-  // Layout in names[]: x(0), y(1), z(2), [rgb(3)], floats..., uint16s..., [uint8s..., doubles...]
+  // Layout in names[]: x(0), y(1), z(2), [rgb(3)], floats..., uint16s..., uint8s..., doubles...,
+  // uint32s...
   // We use direct offset values already stored in offsets[].
   const size_t firstFloatIdx = 3 + (hasAnyColor ? 1 : 0);
   const size_t firstU16Idx = firstFloatIdx + float_fields.size();
   const size_t firstU8Idx = firstU16Idx + uint16_fields.size();
   const size_t firstDblIdx = firstU8Idx + uint8_fields.size();
+  const size_t firstU32Idx = firstDblIdx + double_fields.size();
 
   uint8_t* dst = msg.data.data();
   for (size_t i = 0; i < N; ++i)
@@ -760,6 +808,12 @@ bool mrpt::ros2bridge::toROS(
     for (size_t di = 0; di < double_bufs.size(); ++di)
     {
       std::memcpy(dst + offsets[firstDblIdx + di], &(*double_bufs[di])[i], sizeof(double));
+    }
+
+    // Generic uint32 fields
+    for (size_t ui = 0; ui < uint32_bufs.size(); ++ui)
+    {
+      std::memcpy(dst + offsets[firstU32Idx + ui], &(*uint32_bufs[ui])[i], sizeof(uint32_t));
     }
 
     dst += msg.point_step;

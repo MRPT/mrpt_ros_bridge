@@ -42,8 +42,8 @@ bool fromROS(const sensor_msgs::msg::PointCloud2& msg, mrpt::maps::CSimplePoints
  *    is the observation timestamp whichever point the driver stamps the message with; with a
  *    header stamp more than 1 s away from the points (another clock), relative to the first
  *    point instead.
- *  - Other fields: float32, float64 (-> will be converted to float32), uint8, uint16, uint32 (->
- *    will be converted to uint16).
+ *  - Other fields: float32, float64, uint8 and uint16 keep their type. uint32 is converted to
+ *    float32, unless the map already has a uint32 field with that name.
  *
  * @param msg Input ROS2 PointCloud2 message
  * @param obj Output MRPT CGenericPointsMap object. Note that its contents will NOT be cleared
