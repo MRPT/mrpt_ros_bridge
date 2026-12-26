@@ -21,6 +21,8 @@
 
 #include <cstring>
 #include <string>
+#include <tuple>
+#include <vector>
 
 #if HAVE_PCL
 #include <pcl/common/common_headers.h>
@@ -171,4 +173,76 @@ TEST(PointCloud2, appendSeveralMessages)
   other.registerField_float(CPointsMap::POINT_FIELD_RING_ID);
   EXPECT_FALSE(mrpt::ros1bridge::fromROS(msg, other));
   EXPECT_EQ(other.size(), 0U);
+}
+
+TEST(PointCloud2, intensityOfAnyType)
+{
+  using mrpt::maps::CPointsMap;
+  using sensor_msgs::PointField;
+
+  constexpr size_t width = 5;
+  const auto valueOf = [](size_t i) { return static_cast<uint8_t>(200 + 10 * i); };
+
+  for (const uint8_t type :
+       {PointField::UINT8, PointField::UINT16, PointField::UINT32, PointField::FLOAT32,
+        PointField::FLOAT64})
+  {
+    sensor_msgs::PointCloud2 msg;
+    msg.height = 1;
+    msg.width = width;
+    msg.point_step = 20;
+    msg.row_step = msg.point_step * msg.width;
+    msg.data.assign(msg.row_step, 0xAA);
+    for (const auto& [name, offset, fieldType] :
+         std::vector<std::tuple<std::string, uint32_t, uint8_t>>{
+             {        "x",  0, PointField::FLOAT32},
+             {        "y",  4, PointField::FLOAT32},
+             {        "z",  8, PointField::FLOAT32},
+             {"intensity", 12,                type}
+    })
+    {
+      PointField f;
+      f.name = name;
+      f.offset = offset;
+      f.datatype = fieldType;
+      f.count = 1;
+      msg.fields.push_back(f);
+    }
+    for (size_t i = 0; i < width; i++)
+    {
+      unsigned char* p = &msg.data[i * msg.point_step];
+      const float xyz[3] = {static_cast<float>(i), 1.0f, 2.0f};
+      std::memcpy(p, xyz, sizeof(xyz));
+      const auto put = [&](auto v) { std::memcpy(p + 12, &v, sizeof(v)); };
+      switch (type)
+      {
+        case PointField::UINT8:
+          put(valueOf(i));
+          break;
+        case PointField::UINT16:
+          put(static_cast<uint16_t>(valueOf(i)));
+          break;
+        case PointField::UINT32:
+          put(static_cast<uint32_t>(valueOf(i)));
+          break;
+        case PointField::FLOAT32:
+          put(static_cast<float>(valueOf(i)));
+          break;
+        default:
+          put(static_cast<double>(valueOf(i)));
+          break;
+      }
+    }
+
+    mrpt::maps::CGenericPointsMap pc;
+    ASSERT_TRUE(mrpt::ros1bridge::fromROS(msg, pc));
+    ASSERT_EQ(pc.size(), width);
+    for (size_t i = 0; i < width; i++)
+    {
+      EXPECT_EQ(
+          pc.getPointField_float(i, CPointsMap::POINT_FIELD_INTENSITY),
+          static_cast<float>(valueOf(i)))
+          << "type=" << static_cast<int>(type);
+    }
+  }
 }
