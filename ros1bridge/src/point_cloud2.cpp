@@ -170,7 +170,23 @@ bool mrpt::ros1bridge::fromROS(const sensor_msgs::PointCloud2& msg, CGenericPoin
 
   if (incompatible || (!x_field || !y_field || !z_field)) return false;
 
-  // The map may have the fields already, from former messages:
+  // The map may have the fields already, from former messages, but not with another type:
+  const auto hasAsAnotherType = [&obj](const std::string& name, const void* buffer)
+  { return obj.hasPointField(name) && buffer == nullptr; };
+
+  if ((i_field && hasAsAnotherType(
+                      CPointsMap::POINT_FIELD_INTENSITY,
+                      obj.getPointsBufferRef_float_field(CPointsMap::POINT_FIELD_INTENSITY))) ||
+      (r_field && hasAsAnotherType(
+                      CPointsMap::POINT_FIELD_RING_ID,
+                      obj.getPointsBufferRef_uint16_field(CPointsMap::POINT_FIELD_RING_ID))) ||
+      (t_field && hasAsAnotherType(
+                      CPointsMap::POINT_FIELD_TIMESTAMP,
+                      obj.getPointsBufferRef_float_field(CPointsMap::POINT_FIELD_TIMESTAMP))))
+  {
+    return false;
+  }
+
   if (i_field && !obj.hasPointField(CPointsMap::POINT_FIELD_INTENSITY))
   {
     obj.registerField_float(CPointsMap::POINT_FIELD_INTENSITY);

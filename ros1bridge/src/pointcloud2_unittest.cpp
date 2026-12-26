@@ -165,4 +165,10 @@ TEST(PointCloud2, appendSeveralMessages)
     EXPECT_EQ(pc.getPointField_float(i, CPointsMap::POINT_FIELD_TIMESTAMP), 1e-4f * v);
     EXPECT_EQ(pc.getPointField_uint16(i, CPointsMap::POINT_FIELD_RING_ID), 3 * i);
   }
+
+  // A map that has a field with another type cannot be used:
+  mrpt::maps::CGenericPointsMap other;
+  other.registerField_float(CPointsMap::POINT_FIELD_RING_ID);
+  EXPECT_FALSE(mrpt::ros1bridge::fromROS(msg, other));
+  EXPECT_EQ(other.size(), 0U);
 }
