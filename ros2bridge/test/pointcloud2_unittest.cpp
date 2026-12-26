@@ -362,15 +362,36 @@ TEST(PointCloud2, appendSeveralMessages)
     EXPECT_EQ(pc.getPointField_uint8(i, "line"), static_cast<uint8_t>(i == 0 ? 0 : v + 1));
   }
 
-  // A message in which a field has another type cannot be appended:
-  for (auto& f : msg.fields)
+  // A message in which a field has another type cannot be appended, and the map does not change:
+  auto otherType = msg;
+  for (auto& f : otherType.fields)
   {
     if (f.name == "ring")
     {
       f.datatype = PointField::UINT8;
     }
+    if (f.name == "tag")
+    {
+      f.name = "new_field";
+    }
   }
-  const std::size_t sizeBefore = pc.size();
-  EXPECT_FALSE(mrpt::ros2bridge::fromROS(msg, pc));
-  EXPECT_EQ(pc.size(), sizeBefore);
+  const auto ringsBefore = *pc.getPointsBufferRef_uint16_field("ring");
+  const auto xsBefore = pc.getPointsBufferRef_x();
+  EXPECT_FALSE(mrpt::ros2bridge::fromROS(otherType, pc));
+  EXPECT_EQ(*pc.getPointsBufferRef_uint16_field("ring"), ringsBefore);
+  EXPECT_EQ(pc.getPointsBufferRef_x(), xsBefore);
+  EXPECT_FALSE(pc.hasPointField("new_field"));
+
+  // Nor one with two fields with the same name and different types:
+  auto repeatedName = msg;
+  for (auto& f : repeatedName.fields)
+  {
+    if (f.name == "ring" || f.name == "elevation")
+    {
+      f.name = "extra";
+    }
+  }
+  EXPECT_FALSE(mrpt::ros2bridge::fromROS(repeatedName, pc));
+  EXPECT_EQ(pc.getPointsBufferRef_x(), xsBefore);
+  EXPECT_FALSE(pc.hasPointField("extra"));
 }

@@ -276,29 +276,34 @@ bool mrpt::ros2bridge::fromROS(
     }
   }
 
-  // The map may have the fields already, from former messages, but not with another type:
-  const auto hasAsAnotherType = [&obj](const std::string& name, const void* buffer)
-  { return obj.hasPointField(name) && buffer == nullptr; };
+  // The map may have the fields already, from former messages, but not with another type. Nor can
+  // the message have two fields with the same name and different types:
+  const auto hasTypeConflict = [&](const std::string& name, const void* buffer)
+  {
+    const auto numTypes = other_fields_float.count(name) + other_fields_double.count(name) +
+                          other_fields_uint8.count(name) + other_fields_uint16.count(name);
+    return numTypes > 1 || (obj.hasPointField(name) && buffer == nullptr);
+  };
 
   for (const auto& [name, _] : other_fields_float)
   {
-    incompatible |= hasAsAnotherType(name, obj.getPointsBufferRef_float_field(name));
+    incompatible |= hasTypeConflict(name, obj.getPointsBufferRef_float_field(name));
   }
   for (const auto& [name, _] : other_fields_uint16)
   {
-    incompatible |= hasAsAnotherType(name, obj.getPointsBufferRef_uint16_field(name));
+    incompatible |= hasTypeConflict(name, obj.getPointsBufferRef_uint16_field(name));
   }
   if (t_field)
   {
-    incompatible |= hasAsAnotherType("t", obj.getPointsBufferRef_float_field("t"));
+    incompatible |= hasTypeConflict("t", obj.getPointsBufferRef_float_field("t"));
   }
   for (const auto& [name, _] : other_fields_double)
   {
-    incompatible |= hasAsAnotherType(name, obj.getPointsBufferRef_double_field(name));
+    incompatible |= hasTypeConflict(name, obj.getPointsBufferRef_double_field(name));
   }
   for (const auto& [name, _] : other_fields_uint8)
   {
-    incompatible |= hasAsAnotherType(name, obj.getPointsBufferRef_uint8_field(name));
+    incompatible |= hasTypeConflict(name, obj.getPointsBufferRef_uint8_field(name));
   }
 
   if (incompatible || (!x_field || !y_field || !z_field))

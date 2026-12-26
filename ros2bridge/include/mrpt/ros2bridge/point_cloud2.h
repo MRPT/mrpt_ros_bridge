@@ -52,7 +52,8 @@ bool fromROS(const sensor_msgs::msg::PointCloud2& msg, mrpt::maps::CSimplePoints
  *            their time stamps relative to the stamp of that message.
  *
  * \return true on successful conversion, false on any error, for example if the map already has a
- *         field of the message with another type. The map does not change in that case.
+ *         field of the message with another type, or if the message has two fields with the same
+ *         name and different types. The map does not change in that case.
  */
 bool fromROS(const sensor_msgs::msg::PointCloud2& msg, mrpt::maps::CGenericPointsMap& obj);
 
