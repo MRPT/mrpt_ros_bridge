@@ -297,3 +297,80 @@ TEST(PointCloud2, allFieldTypes)
     }
   }
 }
+
+TEST(PointCloud2, appendSeveralMessages)
+{
+  using sensor_msgs::msg::PointField;
+
+  constexpr uint32_t width = 20;
+  auto msg = cloud_with_all_field_types(1, width);
+
+  // Each message has other values, so points of different messages cannot be taken for each other:
+  const auto fillIn = [&msg](std::size_t firstValue)
+  {
+    for (std::size_t i = 0; i < width; i++)
+    {
+      const std::size_t o = i * msg.point_step;
+      const std::size_t v = firstValue + i;
+      put(msg.data, o + 0, static_cast<float>(v));
+      put(msg.data, o + 4, 0.5f);
+      put(msg.data, o + 8, -static_cast<float>(v));
+      put(msg.data, o + 12, 2.0f * static_cast<float>(v));
+      put(msg.data, o + 16, static_cast<uint16_t>(3 * v));
+      put(msg.data, o + 18, static_cast<uint8_t>(v));
+      put(msg.data, o + 20, 0.1 * static_cast<double>(v));
+      put(msg.data, o + 28, 1e-4f * static_cast<float>(v));
+      put(msg.data, o + 32, static_cast<uint8_t>(v + 1));
+      put(msg.data, o + 34, static_cast<uint16_t>(v + 2));
+      put(msg.data, o + 36, 0.25f * static_cast<float>(v));
+    }
+  };
+
+  // The map may have points before the first message, without these fields:
+  mrpt::maps::CGenericPointsMap pc;
+  pc.registerField_float("curvature");
+  pc.insertPoint(-1.0f, -2.0f, -3.0f);
+  pc.insertPointField_float("curvature", 5.0f);
+
+  constexpr std::size_t numMessages = 3;
+  for (std::size_t k = 0; k < numMessages; k++)
+  {
+    fillIn(1 + k * width);
+    ASSERT_TRUE(mrpt::ros2bridge::fromROS(msg, pc));
+    ASSERT_EQ(pc.size(), 1 + (k + 1) * width);
+  }
+
+  for (std::size_t i = 0; i < pc.size(); i++)
+  {
+    // Zeros in the fields that the point did not have:
+    const std::size_t v = i;
+    float x = 0;
+    float y = 0;
+    float z = 0;
+    pc.getPointFast(i, x, y, z);
+    EXPECT_EQ(x, i == 0 ? -1.0f : static_cast<float>(v));
+    EXPECT_EQ(y, i == 0 ? -2.0f : 0.5f);
+    EXPECT_EQ(z, i == 0 ? -3.0f : -static_cast<float>(v));
+    EXPECT_EQ(pc.getPointField_float(i, "curvature"), i == 0 ? 5.0f : 0.0f);
+    EXPECT_EQ(pc.getPointField_float(i, "intensity"), 2.0f * static_cast<float>(v));
+    EXPECT_EQ(pc.getPointField_float(i, "elevation"), 0.25f * static_cast<float>(v));
+    EXPECT_EQ(pc.getPointField_float(i, "t"), 1e-4f * static_cast<float>(v));
+    EXPECT_EQ(pc.getPointField_double(i, "azimuth"), 0.1 * static_cast<double>(v));
+    EXPECT_EQ(pc.getPointField_uint16(i, "ring"), static_cast<uint16_t>(3 * v));
+    EXPECT_EQ(pc.getPointField_uint16(i, "column"), static_cast<uint16_t>(i == 0 ? 0 : v + 2));
+    EXPECT_EQ(pc.getPointField_uint8(i, "tag"), static_cast<uint8_t>(v));
+    EXPECT_EQ(pc.getPointField_uint8(i, "line"), static_cast<uint8_t>(i == 0 ? 0 : v + 1));
+  }
+
+  // A message in which a field has another type cannot be appended:
+  for (auto& f : msg.fields)
+  {
+    if (f.name == "ring")
+    {
+      f.datatype = PointField::UINT8;
+    }
+  }
+  const std::size_t sizeBefore = pc.size();
+  EXPECT_FALSE(mrpt::ros2bridge::fromROS(msg, pc));
+  EXPECT_EQ(pc.size(), sizeBefore);
+}
