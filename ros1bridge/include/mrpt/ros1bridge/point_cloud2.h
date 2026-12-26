@@ -37,6 +37,8 @@ bool fromROS(const sensor_msgs::PointCloud2& msg, mrpt::maps::CSimplePointsMap& 
 /** \overload For (x,y,z,intensity,ring,time) channels, using the generic,
  * string-keyed field API (mrpt::maps::CGenericPointsMap).
  * Requires point cloud fields: x,y,z; intensity, ring, and time are optional.
+ * The points are appended to those already in the map, with their time stamps
+ * relative to the stamp of their own message.
  */
 bool fromROS(const sensor_msgs::PointCloud2& msg, mrpt::maps::CGenericPointsMap& obj);
 

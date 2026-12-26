@@ -170,11 +170,39 @@ bool mrpt::ros1bridge::fromROS(const sensor_msgs::PointCloud2& msg, CGenericPoin
 
   if (incompatible || (!x_field || !y_field || !z_field)) return false;
 
-  if (i_field) obj.registerField_float(CPointsMap::POINT_FIELD_INTENSITY);
-  if (r_field) obj.registerField_uint16(CPointsMap::POINT_FIELD_RING_ID);
-  if (t_field) obj.registerField_float(CPointsMap::POINT_FIELD_TIMESTAMP);
+  // The map may have the fields already, from former messages, but not with another type:
+  const auto hasAsAnotherType = [&obj](const std::string& name, const void* buffer)
+  { return obj.hasPointField(name) && buffer == nullptr; };
 
-  obj.resize(num_points);
+  if ((i_field && hasAsAnotherType(
+                      CPointsMap::POINT_FIELD_INTENSITY,
+                      obj.getPointsBufferRef_float_field(CPointsMap::POINT_FIELD_INTENSITY))) ||
+      (r_field && hasAsAnotherType(
+                      CPointsMap::POINT_FIELD_RING_ID,
+                      obj.getPointsBufferRef_uint16_field(CPointsMap::POINT_FIELD_RING_ID))) ||
+      (t_field && hasAsAnotherType(
+                      CPointsMap::POINT_FIELD_TIMESTAMP,
+                      obj.getPointsBufferRef_float_field(CPointsMap::POINT_FIELD_TIMESTAMP))))
+  {
+    return false;
+  }
+
+  if (i_field && !obj.hasPointField(CPointsMap::POINT_FIELD_INTENSITY))
+  {
+    obj.registerField_float(CPointsMap::POINT_FIELD_INTENSITY);
+  }
+  if (r_field && !obj.hasPointField(CPointsMap::POINT_FIELD_RING_ID))
+  {
+    obj.registerField_uint16(CPointsMap::POINT_FIELD_RING_ID);
+  }
+  if (t_field && !obj.hasPointField(CPointsMap::POINT_FIELD_TIMESTAMP))
+  {
+    obj.registerField_float(CPointsMap::POINT_FIELD_TIMESTAMP);
+  }
+
+  // The new points go after those already in the map:
+  const size_t firstNewPoint = obj.size();
+  obj.resize(firstNewPoint + num_points);
 
   // Absolute per-point stamps are re-based on the message header stamp, so
   // that t=0 always means the observation timestamp (set from the header
@@ -198,7 +226,7 @@ bool mrpt::ros1bridge::fromROS(const sensor_msgs::PointCloud2& msg, CGenericPoin
     t_buf = obj.getPointsBufferRef_float_field(CPointsMap::POINT_FIELD_TIMESTAMP)->data();
   }
 
-  unsigned int idx = 0;
+  size_t idx = firstNewPoint;
   for (unsigned int row = 0; row < msg.height; ++row)
   {
     const unsigned char* row_data = &msg.data[row * msg.row_step];

@@ -15,8 +15,12 @@
  */
 
 #include <gtest/gtest.h>
+#include <mrpt/maps/CGenericPointsMap.h>
 #include <mrpt/maps/CSimplePointsMap.h>
 #include <mrpt/ros1bridge/point_cloud2.h>
+
+#include <cstring>
+#include <string>
 
 #if HAVE_PCL
 #include <pcl/common/common_headers.h>
@@ -100,4 +104,71 @@ TEST(PointCloud2, toROS)
     pc2.getPoint(i, pt2);
     EXPECT_TRUE(pt1 == pt2);
   }
+}
+
+TEST(PointCloud2, appendSeveralMessages)
+{
+  using mrpt::maps::CPointsMap;
+  using sensor_msgs::PointField;
+
+  constexpr size_t width = 20;
+  sensor_msgs::PointCloud2 msg;
+  msg.height = 1;
+  msg.width = width;
+  msg.point_step = 24;
+  msg.row_step = msg.point_step * msg.width;
+  msg.data.assign(msg.row_step, 0);
+
+  const auto addField = [&msg](const std::string& name, uint32_t offset, uint8_t type)
+  {
+    PointField f;
+    f.name = name;
+    f.offset = offset;
+    f.datatype = type;
+    f.count = 1;
+    msg.fields.push_back(f);
+  };
+  addField("x", 0, PointField::FLOAT32);
+  addField("y", 4, PointField::FLOAT32);
+  addField("z", 8, PointField::FLOAT32);
+  addField("intensity", 12, PointField::FLOAT32);
+  addField("time", 16, PointField::FLOAT32);
+  addField("ring", 20, PointField::UINT16);
+
+  mrpt::maps::CGenericPointsMap pc;
+  constexpr size_t numMessages = 3;
+  for (size_t k = 0; k < numMessages; k++)
+  {
+    for (size_t i = 0; i < width; i++)
+    {
+      const auto v = static_cast<float>(k * width + i);
+      const float values[5] = {v, 0.5f, -v, 2.0f * v, 1e-4f * v};
+      const auto ring = static_cast<uint16_t>(3 * (k * width + i));
+      std::memcpy(&msg.data[i * msg.point_step], values, sizeof(values));
+      std::memcpy(&msg.data[i * msg.point_step + 20], &ring, sizeof(ring));
+    }
+    ASSERT_TRUE(mrpt::ros1bridge::fromROS(msg, pc));
+    ASSERT_EQ(pc.size(), (k + 1) * width);
+  }
+
+  for (size_t i = 0; i < pc.size(); i++)
+  {
+    const auto v = static_cast<float>(i);
+    float x = 0;
+    float y = 0;
+    float z = 0;
+    pc.getPointFast(i, x, y, z);
+    EXPECT_EQ(x, v);
+    EXPECT_EQ(y, 0.5f);
+    EXPECT_EQ(z, -v);
+    EXPECT_EQ(pc.getPointField_float(i, CPointsMap::POINT_FIELD_INTENSITY), 2.0f * v);
+    EXPECT_EQ(pc.getPointField_float(i, CPointsMap::POINT_FIELD_TIMESTAMP), 1e-4f * v);
+    EXPECT_EQ(pc.getPointField_uint16(i, CPointsMap::POINT_FIELD_RING_ID), 3 * i);
+  }
+
+  // A map that has a field with another type cannot be used:
+  mrpt::maps::CGenericPointsMap other;
+  other.registerField_float(CPointsMap::POINT_FIELD_RING_ID);
+  EXPECT_FALSE(mrpt::ros1bridge::fromROS(msg, other));
+  EXPECT_EQ(other.size(), 0U);
 }
