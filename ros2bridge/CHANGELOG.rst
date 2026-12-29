@@ -2,6 +2,16 @@
 Changelog for package mrpt_libros_bridge
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Merge pull request `#32 <https://github.com/MRPT/mrpt_ros_bridge/issues/32>`_ from MRPT/fix/toros-uint32-fields
+  toROS(PointCloud2): export the uint32 fields of generic point maps
+* Merge pull request `#30 <https://github.com/MRPT/mrpt_ros_bridge/issues/30>`_ from MRPT/fix/pointcloud2-append
+  fromROS(PointCloud2): append the points of several messages to a map
+* Merge pull request `#28 <https://github.com/MRPT/mrpt_ros_bridge/issues/28>`_ from MRPT/perf/pointcloud2-fields
+  fromROS(PointCloud2): look up each point field once per cloud
+* Contributors: Jose Luis Blanco-Claraco
+
 4.3.1 (2026-12-23)
 ------------------
 * Merge pull request `#24 <https://github.com/MRPT/mrpt_ros_bridge/issues/24>`_ from MRPT/fix/absolute-point-stamps-from-header
