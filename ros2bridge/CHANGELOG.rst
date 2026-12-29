@@ -2,8 +2,8 @@
 Changelog for package mrpt_libros_bridge
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+4.4.0 (2026-12-29)
+------------------
 * Merge pull request `#32 <https://github.com/MRPT/mrpt_ros_bridge/issues/32>`_ from MRPT/fix/toros-uint32-fields
   toROS(PointCloud2): export the uint32 fields of generic point maps
 * Merge pull request `#30 <https://github.com/MRPT/mrpt_ros_bridge/issues/30>`_ from MRPT/fix/pointcloud2-append
